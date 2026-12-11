@@ -45,10 +45,6 @@ GO
 
 /* ----------------------------------------------------------------------------
    1. PLUMBING: a data source and a file format
-
-   Two objects, no credentials. The data source is the door; it carries no key
-   because the door opens with the identity of whoever runs the query.
-
    ---------------------------------------------------------------------------- */
 
 CREATE EXTERNAL DATA SOURCE RetailLake
@@ -67,23 +63,7 @@ GO
 
 
 /* ----------------------------------------------------------------------------
-   2. EXTERNAL TABLES
-
-   An external table is a saved definition: "these columns, that folder, this
-   format". No data is copied. Every query reads the files in the folder, which is
-   why a table must point at a FOLDER and never at a single file.
-
-   Two rules that decide whether these work:
-
-   1. Column names must match the Parquet column names exactly. Serverless SQL maps
-      by NAME, not by position. A renamed column comes back all NULL.
-   2. The fact table's location ends with the double-star wildcard: that is what makes serverless SQL walk
-      the dated subfolders (2009/12/01/...) instead of stopping at the top folder.
-
-   The column list is the documented model: Fact_Sales plus Dim_Product,
-   Dim_Customer, Dim_Store and Dim_Date. The category in Dim_Product came from the
-   JSON catalog and the region in Dim_Store from the Parquet market reference,
-   which the notebook joined in - that is why those attributes exist at all.
+   2. EXTERNAL TABLES (the star schema)
    ---------------------------------------------------------------------------- */
 
 CREATE EXTERNAL TABLE dbo.dim_date (
