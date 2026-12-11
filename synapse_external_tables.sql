@@ -1,58 +1,6 @@
-/* ============================================================================
-   synapse_external_tables.sql
-   Stage 2 of the retail data lake: make the Parquet files the notebook wrote to
-   the curated zone queryable with SQL, build the star-schema views on top, and
-   answer the business questions for the report.
-
-   WHAT THIS SITS ON TOP OF
-     retail_medallion_synapse.ipynb reads three raw files (CSV, JSON, Parquet) and
-     writes one star schema to the curated container:
-
-         curated/retail/fact_sales/{yyyy}/{mm}/{dd}/   (Parquet files)
-         curated/retail/dim_product/   (Parquet files)
-         curated/retail/dim_customer/   (Parquet files)
-         curated/retail/dim_store/   (Parquet files)
-         curated/retail/dim_date/   (Parquet files)
-
-     The column names and types below are the ones the notebook's own schemas
-     declare, so nothing here has to be guessed: FACT_SCHEMA, PROCESSED_SCHEMA and
-     the dimension builds are the source of truth.
-
-   HOW IT AUTHENTICATES - READ THIS BEFORE YOU EDIT ANYTHING
-     Nothing in this file holds a secret. There is no SAS token, no account key,
-     and no CREATE DATABASE SCOPED CREDENTIAL. The external data source has no
-     CREDENTIAL clause, so every query runs as the user who runs it: Entra
-     passthrough, the same way the notebook reaches the lake.
-
-     If a query fails with 401 or 403, the fix is to give your account the
-     **Storage Blob Data Reader** role on the storage account (portal -> storage
-     account -> Access control (IAM) -> Add role assignment), not to paste a token
-     into this file.
-
-   ENDPOINTS
-     Serverless SQL cannot read abfss:// URIs. Everything here uses the HTTPS form
-     of the same DFS endpoint: https://sa1retail.dfs.core.windows.net/...
-
-   WHERE TO RUN IT
-     Synapse Studio -> Develop -> + -> SQL script -> "Connect to" the **Built-in**
-     pool (that is the serverless SQL pool, not a dedicated one).
-
-   ORDER MATTERS
-     Section 0 creates the database: run it once while connected to the **master**
-     database. Sections 1-3 build the objects inside the new database. Section 4 is
-     the queries you screenshot for the report, and the last one is the proof that
-     the whole layer works.
-   ============================================================================ */
-
-
 /* ----------------------------------------------------------------------------
    0. THE DATABASE
-
-   A serverless SQL pool has no storage of its own. Everything it "holds" is
-   metadata: database, external data source, external tables, views. The data stays
-   in the lake, so this database is instant to create and free while it sits idle,
-   and dropping it never deletes a single Parquet file.
-
+   Create The DATABASE
    Run this block while the database dropdown says "master".
    ---------------------------------------------------------------------------- */
 
@@ -101,8 +49,6 @@ GO
    Two objects, no credentials. The data source is the door; it carries no key
    because the door opens with the identity of whoever runs the query.
 
-   If your storage account is not called sa1retail, change the name here and
-   nowhere else: every table location below is relative to this address.
    ---------------------------------------------------------------------------- */
 
 CREATE EXTERNAL DATA SOURCE RetailLake
@@ -547,28 +493,3 @@ ORDER BY revenue DESC;
 GO
 
 
-/* ----------------------------------------------------------------------------
-   FALLBACK: if CREATE EXTERNAL TABLE fails
-
-   External tables need the folder to exist and your identity to be allowed to
-   read it. If you are stuck on them, OPENROWSET reads the same files with no
-   external table at all, so you can keep working and fix the tables later. Note
-   the HTTPS endpoint and the absence of any credential: same passthrough, same
-   role requirement.
-
-   CREATE OR ALTER VIEW dbo.vw_sales_raw
-   AS
-   SELECT *
-   FROM OPENROWSET(
-           BULK 'https://sa1retail.dfs.core.windows.net/curated/retail/fact_sales/2009/12/01/part-00000.parquet',
-           FORMAT = 'PARQUET'
-        ) AS rows;
-
-   CREATE OR ALTER VIEW dbo.vw_product_raw
-   AS
-   SELECT *
-   FROM OPENROWSET(
-           BULK 'https://sa1retail.dfs.core.windows.net/curated/retail/dim_product/part-00000.parquet',
-           FORMAT = 'PARQUET'
-        ) AS rows;
-   ---------------------------------------------------------------------------- */
